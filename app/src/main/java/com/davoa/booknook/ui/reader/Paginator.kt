@@ -87,6 +87,25 @@ fun Modifier.readerPaper(theme: ReaderTheme): Modifier = if (!theme.textured) th
     seed = 13,
 )
 
+fun Block.annotated(): AnnotatedString = when (this) {
+    is Heading -> AnnotatedString(text)
+    is Img -> AnnotatedString("")
+    is Para -> buildAnnotatedString {
+        spans.forEach { s ->
+            if (!s.b && !s.i) {
+                append(s.t)
+            } else {
+                withStyle(
+                    SpanStyle(
+                        fontWeight = if (s.b) FontWeight.Bold else null,
+                        fontStyle = if (s.i) FontStyle.Italic else null,
+                    )
+                ) { append(s.t) }
+            }
+        }
+    }
+}
+
 /** Index of the paragraph that gets the illuminated initial, or -1. */
 fun dropCapIndex(blocks: List<Block>): Int = blocks.indexOfFirst { it is Para && it.spans.isNotEmpty() }
 
