@@ -121,7 +121,7 @@ private fun GeneratedCover(title: String, author: String) {
                 Text(
                     text = title,
                     color = BookColors.Gold,
-                    fontFamily = AppFonts.playfair,
+                    fontFamily = AppFonts.cormorant,
                     fontWeight = FontWeight.Bold,
                     fontSize = (unit / 8.5f).coerceIn(7f, 24f).sp,
                     lineHeight = (unit / 7f).coerceIn(8f, 28f).sp,
@@ -141,7 +141,7 @@ private fun GeneratedCover(title: String, author: String) {
                     Text(
                         text = author,
                         color = BookColors.Gold.copy(alpha = 0.85f),
-                        fontFamily = AppFonts.lora,
+                        fontFamily = AppFonts.garamond,
                         fontSize = (unit / 13f).coerceIn(6f, 14f).sp,
                         textAlign = TextAlign.Center,
                         maxLines = 2,

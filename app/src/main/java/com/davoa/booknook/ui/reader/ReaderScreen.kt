@@ -150,6 +150,7 @@ fun ReaderScreen(bookId: String, onBack: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(theme.background)
+            .readerPaper(theme)
     ) {
         val chapter = state.chapter
         val toggleMenu = { menuVisible = !menuVisible }
@@ -392,6 +393,7 @@ private fun PagedReader(
                                     }
                                     drawRect(pageBg)
                                 }
+                                .readerPaper(settings.theme)
                         ) {
                             if (page == null) {
                                 ChapterTurn(
@@ -509,8 +511,9 @@ private fun ScrollReader(
                         )
                     }
                 }
-                itemsIndexed(blocks) { _, block ->
-                    ScrollBlock(block, styles, paraSpacing)
+                val capIndex = dropCapIndex(blocks)
+                itemsIndexed(blocks) { i, block ->
+                    ScrollBlock(block, styles, paraSpacing, i == capIndex)
                 }
                 item(key = "bottom") {
                     Column(
@@ -539,7 +542,7 @@ private fun ScrollReader(
 }
 
 @Composable
-private fun ScrollBlock(block: Block, styles: ReaderStyles, paraSpacing: androidx.compose.ui.unit.Dp) {
+private fun ScrollBlock(block: Block, styles: ReaderStyles, paraSpacing: androidx.compose.ui.unit.Dp, dropCap: Boolean) {
     when (block) {
         is Img -> AsyncImage(
             model = imageModel(block.path),
@@ -552,7 +555,7 @@ private fun ScrollBlock(block: Block, styles: ReaderStyles, paraSpacing: android
         )
 
         is com.davoa.booknook.data.model.Heading -> Text(
-            block.text,
+            remember(block, styles) { readerText(block, styles, false) },
             style = styles.forBlock(block),
             modifier = Modifier
                 .fillMaxWidth()
@@ -560,7 +563,7 @@ private fun ScrollBlock(block: Block, styles: ReaderStyles, paraSpacing: android
         )
 
         is com.davoa.booknook.data.model.Para -> {
-            val text = remember(block) { block.annotated() }
+            val text = remember(block, styles, dropCap) { readerText(block, styles, dropCap) }
             Text(text, style = styles.body, modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = paraSpacing))

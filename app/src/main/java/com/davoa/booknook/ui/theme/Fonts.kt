@@ -10,15 +10,23 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 
 /**
- * Book fonts (Lora, Playfair Display, Literata). The TTF files are downloaded from
- * Google Fonts by the CI build into assets/fonts; if any is missing we fall back to system serif.
+ * Old-book fonts downloaded by CI into assets/fonts (see .github/fetch_fonts.py):
+ *  - Cormorant Garamond — display / headings (Garamond-style, Cyrillic)
+ *  - EB Garamond        — UI and reading text
+ *  - Old Standard       — 19th-century book face, Russian classics feel
+ *  - Literata, Lora     — modern reading alternatives
+ * Anything missing falls back to the system serif.
  */
 object AppFonts {
-    var lora: FontFamily = FontFamily.Serif
+    var cormorant: FontFamily = FontFamily.Serif
         private set
-    var playfair: FontFamily = FontFamily.Serif
+    var garamond: FontFamily = FontFamily.Serif
+        private set
+    var oldStandard: FontFamily = FontFamily.Serif
         private set
     var literata: FontFamily = FontFamily.Serif
+        private set
+    var lora: FontFamily = FontFamily.Serif
         private set
 
     private val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
@@ -26,18 +34,24 @@ object AppFonts {
     fun init(assets: AssetManager) {
         val files = runCatching { assets.list("fonts")?.toSet() }.getOrNull().orEmpty()
 
-        fun family(regular: String, italic: String): FontFamily? {
+        fun family(name: String): FontFamily? {
+            val regular = "$name.ttf"
             if (regular !in files) return null
+            val bold = "$name-Bold.ttf".takeIf { it in files }
+            val italic = "$name-Italic.ttf".takeIf { it in files }
             val fonts = ArrayList<Font>()
             for (w in weights) {
-                fonts += Font("fonts/$regular", assets, w, FontStyle.Normal)
-                if (italic in files) fonts += Font("fonts/$italic", assets, w, FontStyle.Italic)
+                val file = if (bold != null && w.weight >= 600) bold else regular
+                fonts += Font("fonts/$file", assets, w, FontStyle.Normal)
+                if (italic != null) fonts += Font("fonts/$italic", assets, w, FontStyle.Italic)
             }
             return runCatching { FontFamily(fonts) }.getOrNull()
         }
 
-        family("Lora.ttf", "Lora-Italic.ttf")?.let { lora = it }
-        family("PlayfairDisplay.ttf", "PlayfairDisplay-Italic.ttf")?.let { playfair = it }
-        family("Literata.ttf", "Literata-Italic.ttf")?.let { literata = it }
+        family("CormorantGaramond")?.let { cormorant = it }
+        family("EBGaramond")?.let { garamond = it }
+        family("OldStandard")?.let { oldStandard = it }
+        family("Literata")?.let { literata = it }
+        family("Lora")?.let { lora = it }
     }
 }

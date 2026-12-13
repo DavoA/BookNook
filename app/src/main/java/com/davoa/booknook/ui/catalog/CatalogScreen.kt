@@ -79,6 +79,12 @@ import com.davoa.booknook.ui.LocalBottomBarSpace
 import com.davoa.booknook.ui.components.BookCover
 import com.davoa.booknook.ui.components.CoverShape
 import com.davoa.booknook.ui.components.appear
+import com.davoa.booknook.ui.components.IlluminatedTitle
+import com.davoa.booknook.ui.components.parchment
+import com.davoa.booknook.ui.components.stitched
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.davoa.booknook.ui.components.bouncyClick
 import com.davoa.booknook.ui.components.sharedBounds
 import com.davoa.booknook.ui.components.shimmer
@@ -113,9 +119,9 @@ fun CatalogScreen(onOpenDetail: () -> Unit) {
     ) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(16.dp))
-            Text("Каталог", style = MaterialTheme.typography.headlineLarge)
+            IlluminatedTitle("Каталог", Modifier.appear(0))
             Text(
-                "Свободные книги и веб-новеллы",
+                "Классика из общественного достояния и веб-новеллы",
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -145,14 +151,25 @@ fun CatalogScreen(onOpenDetail: () -> Unit) {
 
 @Composable
 private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
+    val p = LocalBookPalette.current
+    val shape = RoundedCornerShape(24.dp)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(50.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(4.dp)
+            .parchment(
+                top = Color(0xFF4A2C17),
+                bottom = Color(0xFF2A170B),
+                stain = Color.Black,
+                fiber = Color(0xFFE0B97A),
+                edge = Color.Black,
+                dark = true,
+                seed = 9,
+                edgeBurn = false,
+            )
+            .stitched(p.gold.copy(alpha = 0.55f), corner = 24.dp, inset = 4.dp)
+            .padding(6.dp)
     ) {
         val segment = maxWidth / options.size
         val offset by animateDpAsState(
@@ -166,11 +183,16 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
                 .width(segment)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.primary)
+                .background(Brush.verticalGradient(listOf(p.goldLight, p.gold, p.goldDark)))
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
                 val active = i == selected
+                val color by animateColorAsState(
+                    if (active) Color(0xFF2A1A08) else Color(0xFFE8D5AE).copy(alpha = 0.8f),
+                    tween(250),
+                    label = "segText",
+                )
                 Box(
                     Modifier
                         .weight(1f)
@@ -178,11 +200,7 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
                         .clickable(remember { MutableInteractionSource() }, null) { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(label, style = MaterialTheme.typography.titleMedium, color = color)
                 }
             }
         }
@@ -491,7 +509,7 @@ fun Message(
     ) {
         Box(Modifier.appear(0)) { icon() }
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
+        IlluminatedTitle(title, Modifier.appear(1), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
             text,

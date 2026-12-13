@@ -69,6 +69,9 @@ import com.davoa.booknook.ui.catalog.CatalogScreen
 import com.davoa.booknook.ui.components.LocalNavAnimScope
 import com.davoa.booknook.ui.components.LocalSharedScope
 import com.davoa.booknook.ui.components.paperBackground
+import com.davoa.booknook.ui.components.parchment
+import com.davoa.booknook.ui.components.stitched
+import androidx.compose.ui.draw.clip
 import com.davoa.booknook.ui.library.LibraryScreen
 import com.davoa.booknook.ui.reader.ReaderScreen
 import com.davoa.booknook.ui.settings.SettingsScreen
@@ -190,16 +193,20 @@ private fun FloatingNavBar(current: String?, onSelect: (String) -> Unit) {
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), shape)
-            .border(
-                1.dp,
-                Brush.horizontalGradient(
-                    listOf(palette.gold.copy(alpha = 0.15f), palette.gold.copy(alpha = 0.55f), palette.gold.copy(alpha = 0.15f))
-                ),
-                shape,
+            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .parchment(
+                top = Color(0xFF4A2C17),
+                bottom = Color(0xFF2A170B),
+                stain = Color(0xFF000000),
+                fiber = Color(0xFFE0B97A),
+                edge = Color(0xFF000000),
+                dark = true,
+                seed = 5,
+                edgeBurn = false,
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .stitched(palette.gold.copy(alpha = 0.7f), corner = 30.dp, inset = 5.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         tabs.forEach { tab ->
@@ -210,18 +217,19 @@ private fun FloatingNavBar(current: String?, onSelect: (String) -> Unit) {
 
 @Composable
 private fun NavItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalBookPalette.current
     val bg by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        if (selected) palette.gold.copy(alpha = 0.22f) else Color.Transparent,
         tween(250),
         label = "navBg",
     )
     val tint by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) Color(0xFFF6DE97) else Color(0xFFE8D5AE).copy(alpha = 0.62f),
         tween(250),
         label = "navTint",
     )
     val scale by animateFloatAsState(
-        if (selected) 1.12f else 1f,
+        if (selected) 1.14f else 1f,
         spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
         label = "navScale",
     )

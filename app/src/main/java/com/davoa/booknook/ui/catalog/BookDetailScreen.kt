@@ -59,6 +59,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.davoa.booknook.ui.components.BookCover
 import com.davoa.booknook.ui.components.appear
+import com.davoa.booknook.ui.components.IlluminatedTitle
+import com.davoa.booknook.ui.components.Ornament
+import com.davoa.booknook.ui.components.ScrollInk
+import com.davoa.booknook.ui.components.ScrollInkSoft
+import com.davoa.booknook.ui.components.ScrollPanel
+import com.davoa.booknook.ui.components.ScrollRubric
 import com.davoa.booknook.ui.components.imageModel
 import com.davoa.booknook.ui.components.sharedBounds
 import com.davoa.booknook.ui.components.shimmer
@@ -140,13 +146,13 @@ fun BookDetailScreen(onBack: () -> Unit, onRead: (String) -> Unit) {
             )
 
             Spacer(Modifier.height(24.dp))
-            Text(
+            IlluminatedTitle(
                 title,
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
+                Modifier
                     .padding(horizontal = 28.dp)
                     .appear(0),
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
             )
             if (author.isNotBlank()) {
                 Text(
@@ -218,15 +224,21 @@ fun BookDetailScreen(onBack: () -> Unit, onRead: (String) -> Unit) {
             }
 
             Spacer(Modifier.height(24.dp))
-            Ornament(palette.gold)
+            Ornament()
             Spacer(Modifier.height(16.dp))
 
-            Column(
+            ScrollPanel(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
+                    .padding(horizontal = 16.dp),
+                delayMs = 350,
             ) {
-                Text("О книге", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "О книге",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ScrollRubric,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
                 Spacer(Modifier.height(10.dp))
                 when {
                     d.loading && description.isBlank() -> repeat(4) { i ->
@@ -236,24 +248,34 @@ fun BookDetailScreen(onBack: () -> Unit, onRead: (String) -> Unit) {
                                 .padding(vertical = 5.dp)
                                 .height(14.dp)
                                 .clip(RoundedCornerShape(7.dp))
-                                .shimmer()
+                                .background(ScrollInk.copy(alpha = 0.12f))
                         )
                     }
 
                     description.isNotBlank() -> Text(
                         description,
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.appear(4, description),
+                        color = ScrollInk,
+                        textAlign = TextAlign.Justify,
                     )
 
                     else -> Text(
                         "Описания нет, но можно просто начать читать.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ScrollInkSoft,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+            Spacer(Modifier.height(8.dp))
 
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp)
+            ) {
                 val subjects = d.gDetails?.subjects.orEmpty()
                 if (subjects.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
@@ -306,23 +328,4 @@ private fun Pill(text: String) {
             .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f))
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
-}
-
-@Composable
-fun Ornament(color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .width(64.dp)
-                .height(1.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, color)))
-        )
-        Text("  ❦  ", color = color, style = MaterialTheme.typography.titleMedium)
-        Box(
-            Modifier
-                .width(64.dp)
-                .height(1.dp)
-                .background(Brush.horizontalGradient(listOf(color, Color.Transparent)))
-        )
-    }
 }

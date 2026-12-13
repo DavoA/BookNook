@@ -34,10 +34,13 @@ import com.davoa.booknook.data.model.Heading
 import com.davoa.booknook.data.model.Para
 import com.davoa.booknook.data.model.Span
 import com.davoa.booknook.ui.LocalBottomBarSpace
-import com.davoa.booknook.ui.catalog.Ornament
 import com.davoa.booknook.ui.components.appear
+import com.davoa.booknook.ui.components.IlluminatedTitle
+import com.davoa.booknook.ui.components.Ornament
+import com.davoa.booknook.ui.components.bookCard
+import com.davoa.booknook.ui.reader.readerPaper
 import com.davoa.booknook.ui.reader.ReaderSettingsPanel
-import com.davoa.booknook.ui.reader.annotated
+import com.davoa.booknook.ui.reader.readerText
 import com.davoa.booknook.ui.reader.readerStyles
 import com.davoa.booknook.ui.theme.LocalBookPalette
 import kotlinx.coroutines.launch
@@ -69,7 +72,7 @@ fun SettingsScreen() {
             .padding(horizontal = 20.dp)
             .padding(top = 16.dp, bottom = bottom + 16.dp)
     ) {
-        Text("Настройки", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.appear(0))
+        IlluminatedTitle("Настройки", Modifier.appear(0))
         Text(
             "Как будет выглядеть страница",
             style = MaterialTheme.typography.bodyMedium,
@@ -80,7 +83,8 @@ fun SettingsScreen() {
         Spacer(Modifier.height(16.dp))
 
         val styles = remember(settings) { readerStyles(settings) }
-        val text = remember { sample.annotated() }
+        val text = remember(styles) { readerText(sample, styles, true) }
+        val titleText = remember(styles) { readerText(sampleTitle, styles, false) }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -88,9 +92,16 @@ fun SettingsScreen() {
                 .shadow(10.dp, RoundedCornerShape(6.dp, 16.dp, 16.dp, 6.dp))
                 .clip(RoundedCornerShape(6.dp, 16.dp, 16.dp, 6.dp))
                 .background(pageBg)
+                .then(
+                    if (settings.theme.textured) {
+                        Modifier.readerPaper(settings.theme)
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(horizontal = settings.margin.dp, vertical = 22.dp)
         ) {
-            Text(sampleTitle.text, style = styles.heading, modifier = Modifier.fillMaxWidth())
+            Text(titleText, style = styles.heading, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
             Text(text, style = styles.body)
         }
@@ -100,10 +111,8 @@ fun SettingsScreen() {
             Modifier
                 .fillMaxWidth()
                 .appear(3)
-                .clip(cardShape)
-                .background(palette.card)
-                .border(1.dp, palette.gold.copy(alpha = 0.25f), cardShape)
-                .padding(18.dp)
+                .bookCard(cardShape, corner = 22.dp)
+                .padding(horizontal = 22.dp, vertical = 24.dp)
         ) {
             ReaderSettingsPanel(
                 settings = settings,
@@ -113,7 +122,7 @@ fun SettingsScreen() {
 
         Spacer(Modifier.height(24.dp))
         Column(Modifier.fillMaxWidth().appear(4), horizontalAlignment = Alignment.CenterHorizontally) {
-            Ornament(palette.gold)
+            Ornament()
             Spacer(Modifier.height(10.dp))
             Text("BookNook ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))

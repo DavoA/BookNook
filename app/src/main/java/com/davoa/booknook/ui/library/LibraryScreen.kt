@@ -81,10 +81,12 @@ import com.davoa.booknook.appContainer
 import com.davoa.booknook.data.db.BookEntity
 import com.davoa.booknook.data.model.BookSource
 import com.davoa.booknook.ui.LocalBottomBarSpace
-import com.davoa.booknook.ui.catalog.Ornament
 import com.davoa.booknook.ui.components.BookCover
 import com.davoa.booknook.ui.components.ShelfPlank
 import com.davoa.booknook.ui.components.appear
+import com.davoa.booknook.ui.components.IlluminatedTitle
+import com.davoa.booknook.ui.components.Ornament
+import com.davoa.booknook.ui.components.bookCard
 import com.davoa.booknook.ui.components.bouncyClick
 import com.davoa.booknook.ui.components.imageModel
 import com.davoa.booknook.ui.theme.LocalBookPalette
@@ -176,7 +178,7 @@ fun LibraryScreen(onOpen: (String) -> Unit, onOpenCatalog: () -> Unit) {
                                 color = LocalBookPalette.current.gold,
                                 modifier = Modifier.appear(0),
                             )
-                            Text("Моя библиотека", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.appear(1))
+                            IlluminatedTitle("Моя библиотека", Modifier.appear(1))
                             Text(
                                 "${list.size} ${booksWord(list.size)} на полках" + if (reading > 0) " · читаю $reading" else "",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -199,7 +201,7 @@ fun LibraryScreen(onOpen: (String) -> Unit, onOpenCatalog: () -> Unit) {
                                 .appear(4),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Полки", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            IlluminatedTitle("Полки", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             SortSwitch(sort) { sort = it }
                         }
                     }
@@ -376,9 +378,7 @@ private fun ContinueCard(book: BookEntity, modifier: Modifier = Modifier, onClic
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .fillMaxWidth()
             .bouncyClick(pressedScale = 0.97f, onClick = onClick)
-            .clip(shape)
-            .background(palette.card)
-            .border(1.dp, palette.gold.copy(alpha = 0.35f), shape)
+            .bookCard(shape, corner = 22.dp)
     ) {
         if (book.coverPath != null) {
             AsyncImage(
@@ -388,27 +388,28 @@ private fun ContinueCard(book: BookEntity, modifier: Modifier = Modifier, onClic
                 modifier = Modifier
                     .matchParentSize()
                     .blur(36.dp)
-                    .graphicsLayer { alpha = if (palette.isDark) 0.45f else 0.35f },
+                    .graphicsLayer { alpha = if (palette.isDark) 0.28f else 0.18f },
             )
         }
         Box(
             Modifier
                 .matchParentSize()
-                .background(Brush.horizontalGradient(listOf(palette.card.copy(alpha = 0.3f), palette.card.copy(alpha = 0.9f))))
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, palette.card.copy(alpha = 0.55f))))
         )
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             BookCover(book.title, book.author, book.coverPath, Modifier.width(86.dp), elevation = 12)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AutoStories, null, Modifier.size(16.dp), tint = palette.gold)
                     Spacer(Modifier.width(6.dp))
-                    Text("Продолжить чтение", style = MaterialTheme.typography.labelLarge, color = palette.gold)
+                    Text("Продолжить чтение", style = MaterialTheme.typography.labelLarge, color = palette.rubric)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     book.title,
                     style = MaterialTheme.typography.titleLarge,
+                    color = palette.ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -474,7 +475,7 @@ private fun EmptyLibrary(onOpenCatalog: () -> Unit) {
         )
         Box(Modifier.width(180.dp).appear(1)) { ShelfPlank() }
         Spacer(Modifier.height(20.dp))
-        Text("Полки пока пусты", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.appear(2))
+        IlluminatedTitle("Полки пока пусты", Modifier.appear(2), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(10.dp))
         Text(
             "Добавьте свои EPUB и FB2 или загляните в каталог — там классика и веб-новеллы.",
@@ -506,7 +507,7 @@ private fun BookInfoDialog(book: BookEntity, onDismiss: () -> Unit, onRead: () -
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 if (book.description.isNotBlank()) {
-                    Box(Modifier.align(Alignment.CenterHorizontally)) { Ornament(LocalBookPalette.current.gold) }
+                    Ornament(Modifier.align(Alignment.CenterHorizontally), width = 48.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(book.description, style = MaterialTheme.typography.bodyMedium)
                 }

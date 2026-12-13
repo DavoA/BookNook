@@ -14,27 +14,36 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class ReaderTheme(val title: String, val background: Color, val text: Color, val isDark: Boolean) {
-    PAPER("Бумага", Color(0xFFF5ECD7), Color(0xFF2E2418), false),
-    SEPIA("Сепия", Color(0xFFE6D3AE), Color(0xFF45301B), false),
-    WHITE("Белая", Color(0xFFFFFFFF), Color(0xFF1F1F1F), false),
-    NIGHT("Ночь", Color(0xFF1B1611), Color(0xFFC9B999), true),
-    BLACK("Чёрная", Color(0xFF000000), Color(0xFF9E9A92), true),
+enum class ReaderTheme(
+    val title: String,
+    val background: Color,
+    val text: Color,
+    val accent: Color,
+    val isDark: Boolean,
+    val textured: Boolean,
+) {
+    PARCHMENT("Пергамент", Color(0xFFEEDFBC), Color(0xFF2A1B0E), Color(0xFF8B2316), false, true),
+    SEPIA("Сепия", Color(0xFFE4CFA4), Color(0xFF3F2A15), Color(0xFF7A2A16), false, true),
+    PAPER("Бумага", Color(0xFFF8F2E4), Color(0xFF26201A), Color(0xFF8B2316), false, false),
+    FOLIO("Фолиант", Color(0xFF17110B), Color(0xFFDCC9A2), Color(0xFFD4AF5A), true, true),
+    BLACK("Чёрная", Color(0xFF000000), Color(0xFFA39C8E), Color(0xFFB8964A), true, false),
 }
 
 enum class ReaderFont(val title: String) {
+    GARAMOND("Garamond"),
+    OLD_STANDARD("Old Standard"),
+    CORMORANT("Cormorant"),
     LITERATA("Literata"),
     LORA("Lora"),
-    PLAYFAIR("Playfair"),
-    SERIF("Системный"),
     SANS("Без засечек");
 
     val family: FontFamily
         get() = when (this) {
+            GARAMOND -> com.davoa.booknook.ui.theme.AppFonts.garamond
+            OLD_STANDARD -> com.davoa.booknook.ui.theme.AppFonts.oldStandard
+            CORMORANT -> com.davoa.booknook.ui.theme.AppFonts.cormorant
             LITERATA -> com.davoa.booknook.ui.theme.AppFonts.literata
             LORA -> com.davoa.booknook.ui.theme.AppFonts.lora
-            PLAYFAIR -> com.davoa.booknook.ui.theme.AppFonts.playfair
-            SERIF -> FontFamily.Serif
             SANS -> FontFamily.SansSerif
         }
 }
@@ -45,11 +54,11 @@ enum class ReadMode(val title: String) {
 }
 
 data class ReaderSettings(
-    val fontSize: Float = 19f,
+    val fontSize: Float = 20f,
     val lineHeight: Float = 1.5f,
     val margin: Int = 22,
-    val font: ReaderFont = ReaderFont.LITERATA,
-    val theme: ReaderTheme = ReaderTheme.PAPER,
+    val font: ReaderFont = ReaderFont.GARAMOND,
+    val theme: ReaderTheme = ReaderTheme.PARCHMENT,
     val mode: ReadMode = ReadMode.PAGE,
     val justify: Boolean = true,
     val indent: Boolean = true,

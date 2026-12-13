@@ -12,13 +12,24 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.davoa.booknook.data.ReaderTheme
+import com.davoa.booknook.ui.components.parchment
+import com.davoa.booknook.ui.theme.AppFonts
 import com.davoa.booknook.data.ReaderSettings
 import com.davoa.booknook.data.model.Block
 import com.davoa.booknook.data.model.Heading
 import com.davoa.booknook.data.model.Img
 import com.davoa.booknook.data.model.Para
 
-data class ReaderStyles(val body: TextStyle, val heading: TextStyle, val subheading: TextStyle) {
+data class ReaderStyles(
+    val body: TextStyle,
+    val heading: TextStyle,
+    val subheading: TextStyle,
+    val initial: SpanStyle,
+    val ornament: SpanStyle,
+) {
     fun forBlock(b: Block): TextStyle = when (b) {
         is Heading -> if (b.level >= 3) subheading else heading
         else -> body
@@ -35,36 +46,71 @@ fun readerStyles(s: ReaderSettings): ReaderStyles {
         textIndent = if (s.indent) TextIndent(firstLine = (s.fontSize * 1.4f).sp) else TextIndent.None,
     )
     val heading = body.copy(
-        fontSize = (s.fontSize * 1.3f).sp,
-        lineHeight = (s.fontSize * 1.3f * 1.3f).sp,
+        color = s.theme.accent,
+        fontFamily = AppFonts.cormorant,
+        fontSize = (s.fontSize * 1.45f).sp,
+        lineHeight = (s.fontSize * 1.45f * 1.25f).sp,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
         textIndent = TextIndent.None,
     )
     val sub = heading.copy(
-        fontSize = (s.fontSize * 1.08f).sp,
-        lineHeight = (s.fontSize * 1.08f * 1.35f).sp,
+        fontSize = (s.fontSize * 1.15f).sp,
+        lineHeight = (s.fontSize * 1.15f * 1.3f).sp,
     )
-    return ReaderStyles(body, heading, sub)
+    val initial = SpanStyle(
+        color = s.theme.accent,
+        fontFamily = AppFonts.cormorant,
+        fontWeight = FontWeight.Bold,
+        fontSize = (s.fontSize * 2.3f).sp,
+    )
+    val ornament = SpanStyle(
+        color = s.theme.accent.copy(alpha = 0.75f),
+        fontSize = (s.fontSize * 1.1f).sp,
+        fontWeight = FontWeight.Normal,
+    )
+    return ReaderStyles(body, heading, sub, initial, ornament)
 }
 
-fun Block.annotated(): AnnotatedString = when (this) {
-    is Heading -> AnnotatedString(text)
-    is Img -> AnnotatedString("")
-    is Para -> buildAnnotatedString {
-        spans.forEach { s ->
-            if (!s.b && !s.i) {
-                append(s.t)
-            } else {
-                withStyle(
-                    SpanStyle(
-                        fontWeight = if (s.b) FontWeight.Bold else null,
-                        fontStyle = if (s.i) FontStyle.Italic else null,
-                    )
-                ) { append(s.t) }
-            }
+/** Parchment texture for the reading page (only for textured themes). */
+fun Modifier.readerPaper(theme: ReaderTheme): Modifier = if (!theme.textured) this else parchment(
+    top = theme.background,
+    bottom = theme.background.copy(
+        red = theme.background.red * (if (theme.isDark) 0.6f else 0.93f),
+        green = theme.background.green * (if (theme.isDark) 0.6f else 0.91f),
+        blue = theme.background.blue * (if (theme.isDark) 0.6f else 0.86f),
+    ),
+    stain = if (theme.isDark) Color(0xFF5A3A1A) else Color(0xFF9C6B2E),
+    fiber = if (theme.isDark) Color(0xFFC9A46A) else Color(0xFF7A5A32),
+    edge = if (theme.isDark) Color.Black else Color(0xFF5A3512),
+    dark = theme.isDark,
+    seed = 13,
+)
+
+/** Index of the paragraph that gets the illuminated initial, or -1. */
+fun dropCapIndex(blocks: List<Block>): Int = blocks.indexOfFirst { it is Para && it.spans.isNotEmpty() }
+
+/** Text of a block as rendered in the reader: ornamented headings, rubric initial. */
+fun readerText(block: Block, styles: ReaderStyles, dropCap: Boolean): AnnotatedString = when (block) {
+    is Heading -> buildAnnotatedString {
+        if (block.level < 3) {
+            withStyle(styles.ornament) { append("❦") }
+            append("\n")
+        }
+        append(block.text)
+    }
+
+    is Para -> if (!dropCap) block.annotated() else {
+        val plain = block.annotated()
+        val first = plain.text.indexOfFirst { it.isLetterOrDigit() }
+        if (first < 0) plain else buildAnnotatedString {
+            append(plain.subSequence(0, first))
+            withStyle(styles.initial) { append(plain.text[first]) }
+            append(plain.subSequence(first + 1, plain.length))
         }
     }
+
+    is Img -> AnnotatedString("")
 }
 
 sealed interface PageItem {
@@ -114,6 +160,7 @@ object Paginator {
             used = 0f
         }
 
+        val capIndex = dropCapIndex(blocks)
         blocks.forEachIndexed { index, block ->
             when (block) {
                 is Img -> {
@@ -127,7 +174,7 @@ object Paginator {
                 else -> {
                     val isHeading = block is Heading
                     val style = styles.forBlock(block)
-                    val text = block.annotated()
+                    val text = readerText(block, styles, index == capIndex)
                     if (text.isEmpty()) return@forEachIndexed
                     // Don't leave a heading stranded at the bottom of a page
                     if (isHeading && items.isNotEmpty() && used > limit * 0.7f) newPage()
