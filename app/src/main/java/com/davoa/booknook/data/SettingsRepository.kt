@@ -22,10 +22,21 @@ enum class ReaderTheme(val title: String, val background: Color, val text: Color
     BLACK("Чёрная", Color(0xFF000000), Color(0xFF9E9A92), true),
 }
 
-enum class ReaderFont(val title: String, val family: FontFamily) {
-    SERIF("С засечками", FontFamily.Serif),
-    SANS("Без засечек", FontFamily.SansSerif),
-    MONO("Моноширинный", FontFamily.Monospace),
+enum class ReaderFont(val title: String) {
+    LITERATA("Literata"),
+    LORA("Lora"),
+    PLAYFAIR("Playfair"),
+    SERIF("Системный"),
+    SANS("Без засечек");
+
+    val family: FontFamily
+        get() = when (this) {
+            LITERATA -> com.davoa.booknook.ui.theme.AppFonts.literata
+            LORA -> com.davoa.booknook.ui.theme.AppFonts.lora
+            PLAYFAIR -> com.davoa.booknook.ui.theme.AppFonts.playfair
+            SERIF -> FontFamily.Serif
+            SANS -> FontFamily.SansSerif
+        }
 }
 
 enum class ReadMode(val title: String) {
@@ -37,7 +48,7 @@ data class ReaderSettings(
     val fontSize: Float = 19f,
     val lineHeight: Float = 1.5f,
     val margin: Int = 22,
-    val font: ReaderFont = ReaderFont.SERIF,
+    val font: ReaderFont = ReaderFont.LITERATA,
     val theme: ReaderTheme = ReaderTheme.PAPER,
     val mode: ReadMode = ReadMode.PAGE,
     val justify: Boolean = true,

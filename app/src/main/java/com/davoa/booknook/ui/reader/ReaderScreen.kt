@@ -82,6 +82,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -353,13 +359,48 @@ private fun PagedReader(
                             },
                     ) { p ->
                         val page = pages.getOrNull(p - offset)
-                        if (page == null) {
-                            ChapterTurn(
-                                text = if (hasPrev && p == 0) "← Предыдущая глава" else "Следующая глава →",
-                                settings = settings,
-                            )
-                        } else {
-                            PageView(page)
+                        val pageBg = settings.theme.background
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    // "Stack of paper": the lower page stays put and dims,
+                                    // the upper page slides over it like a turned sheet.
+                                    val o = (pagerState.currentPage - p) + pagerState.currentPageOffsetFraction
+                                    if (o > 0f) {
+                                        val f = o.coerceIn(0f, 1f)
+                                        translationX = f * size.width
+                                        val s = 1f - 0.05f * f
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = 1f - 0.5f * f
+                                    }
+                                }
+                                .drawBehind {
+                                    val o = (pagerState.currentPage - p) + pagerState.currentPageOffsetFraction
+                                    if (o < 0f && o > -1f) {
+                                        val w = 18.dp.toPx()
+                                        drawRect(
+                                            Brush.horizontalGradient(
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f * (1f + o).coerceAtLeast(0.3f))),
+                                                startX = -w,
+                                                endX = 0f,
+                                            ),
+                                            topLeft = Offset(-w, 0f),
+                                            size = Size(w, size.height),
+                                        )
+                                    }
+                                    drawRect(pageBg)
+                                }
+                        ) {
+                            if (page == null) {
+                                ChapterTurn(
+                                    text = if (hasPrev && p == 0) "← Предыдущая глава" else "Следующая глава →",
+                                    settings = settings,
+                                )
+                            } else {
+                                PageView(page)
+                            }
                         }
                     }
                     val shown = (pagerState.currentPage - offset).coerceIn(0, pages.lastIndex)

@@ -1,13 +1,22 @@
 package com.davoa.booknook.ui.catalog
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.davoa.booknook.appContainer
 import com.davoa.booknook.data.BookRepository
 import com.davoa.booknook.data.remote.GBook
+import com.davoa.booknook.data.remote.GDetails
 import com.davoa.booknook.data.remote.GutenbergApi
 import com.davoa.booknook.data.remote.RRDetails
 import com.davoa.booknook.data.remote.RRItem
 import com.davoa.booknook.data.remote.RoyalRoadApi
+import com.davoa.booknook.data.remote.friendly
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +27,8 @@ data class GutenbergState(
     val query: String = "",
     val language: String = "ru",
     val items: List<GBook> = emptyList(),
-    val next: String? = null,
+    val page: Int = 0,
+    val canLoadMore: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
     val loaded: Boolean = false,
@@ -36,12 +46,35 @@ data class RoyalRoadState(
 
 data class DetailState(
     val gutenberg: GBook? = null,
+    val gDetails: GDetails? = null,
     val royalRoad: RRItem? = null,
     val rrDetails: RRDetails? = null,
     val loading: Boolean = false,
     val adding: Boolean = false,
     val error: String? = null,
-)
+) {
+    val sharedKey: String
+        get() = gutenberg?.let { "cover-g-${it.id}" } ?: "cover-rr-${royalRoad?.url}"
+}
+
+fun Context.findActivity(): ComponentActivity {
+    var c: Context = this
+    while (c is ContextWrapper) {
+        if (c is ComponentActivity) return c
+        c = c.baseContext
+    }
+    error("Activity not found")
+}
+
+/** One catalog view model for the whole activity, shared by the catalog and the book screen. */
+@Composable
+fun catalogViewModel(): CatalogViewModel {
+    val container = appContainer()
+    val activity = LocalContext.current.findActivity()
+    return viewModel(viewModelStoreOwner = activity) {
+        CatalogViewModel(container.gutenberg, container.royalRoad, container.repository)
+    }
+}
 
 class CatalogViewModel(
     private val gutenbergApi: GutenbergApi,
@@ -60,38 +93,42 @@ class CatalogViewModel(
 
     private var gJob: Job? = null
     private var rJob: Job? = null
-
-    private fun Throwable.readable() = message?.takeIf { it.isNotBlank() } ?: "Нет соединения с интернетом"
+    private var dJob: Job? = null
 
     // ---------------------------------------------------------------- Gutenberg
 
     fun setGutenbergQuery(q: String) = _g.update { it.copy(query = q) }
 
     fun setLanguage(lang: String) {
+        if (_g.value.language == lang && _g.value.loaded) return
         _g.update { it.copy(language = lang) }
         searchGutenberg()
     }
 
     fun searchGutenberg() {
         gJob?.cancel()
-        _g.update { it.copy(loading = true, error = null, items = emptyList(), next = null) }
+        _g.update { it.copy(loading = true, error = null, items = emptyList(), page = 0, canLoadMore = false) }
         val s = _g.value
         gJob = viewModelScope.launch {
-            runCatching { gutenbergApi.search(s.query, s.language) }
-                .onSuccess { page -> _g.update { it.copy(items = page.results, next = page.next, loading = false, loaded = true) } }
-                .onFailure { e -> _g.update { it.copy(loading = false, loaded = true, error = e.readable()) } }
+            runCatching { gutenbergApi.search(s.query, s.language, 0) }
+                .onSuccess { p -> _g.update { it.copy(items = p.items, canLoadMore = p.hasNext, loading = false, loaded = true) } }
+                .onFailure { e -> _g.update { it.copy(loading = false, loaded = true, error = e.friendly()) } }
         }
     }
 
     fun moreGutenberg() {
         val s = _g.value
-        val next = s.next ?: return
-        if (s.loading) return
+        if (s.loading || !s.canLoadMore || s.items.isEmpty()) return
         _g.update { it.copy(loading = true, error = null) }
+        val next = s.page + 1
         gJob = viewModelScope.launch {
-            runCatching { gutenbergApi.page(next) }
-                .onSuccess { page -> _g.update { it.copy(items = it.items + page.results, next = page.next, loading = false) } }
-                .onFailure { e -> _g.update { it.copy(loading = false, error = e.readable()) } }
+            runCatching { gutenbergApi.search(s.query, s.language, next) }
+                .onSuccess { p ->
+                    val known = s.items.map { it.id }.toSet()
+                    val fresh = p.items.filter { it.id !in known }
+                    _g.update { it.copy(items = it.items + fresh, page = next, canLoadMore = p.hasNext && fresh.isNotEmpty(), loading = false) }
+                }
+                .onFailure { e -> _g.update { it.copy(loading = false, error = e.friendly()) } }
         }
     }
 
@@ -106,7 +143,7 @@ class CatalogViewModel(
         rJob = viewModelScope.launch {
             runCatching { royalRoadApi.list(q, 1) }
                 .onSuccess { list -> _r.update { it.copy(items = list, loading = false, loaded = true, canLoadMore = list.isNotEmpty()) } }
-                .onFailure { e -> _r.update { it.copy(loading = false, loaded = true, error = e.readable()) } }
+                .onFailure { e -> _r.update { it.copy(loading = false, loaded = true, error = e.friendly()) } }
         }
     }
 
@@ -122,27 +159,35 @@ class CatalogViewModel(
                     val fresh = list.filter { it.url !in known }
                     _r.update { it.copy(items = it.items + fresh, page = nextPage, loading = false, canLoadMore = fresh.isNotEmpty()) }
                 }
-                .onFailure { e -> _r.update { it.copy(loading = false, error = e.readable()) } }
+                .onFailure { e -> _r.update { it.copy(loading = false, error = e.friendly()) } }
         }
     }
 
     // ---------------------------------------------------------------- details
 
     fun openGutenberg(book: GBook) {
-        _detail.value = DetailState(gutenberg = book)
-    }
-
-    fun openRoyalRoad(item: RRItem) {
-        _detail.value = DetailState(royalRoad = item, loading = true)
-        viewModelScope.launch {
-            runCatching { royalRoadApi.details(item.url) }
-                .onSuccess { d -> _detail.update { it?.copy(rrDetails = d, loading = false) } }
-                .onFailure { e -> _detail.update { it?.copy(loading = false, error = e.readable()) } }
+        dJob?.cancel()
+        _detail.value = DetailState(gutenberg = book, loading = true)
+        dJob = viewModelScope.launch {
+            val d = runCatching { gutenbergApi.details(book.id) }.getOrNull()
+            _detail.update { if (it?.gutenberg?.id == book.id) it.copy(gDetails = d, loading = false) else it }
         }
     }
 
-    fun closeDetail() {
-        _detail.value = null
+    fun openRoyalRoad(item: RRItem) {
+        dJob?.cancel()
+        _detail.value = DetailState(royalRoad = item, loading = true)
+        dJob = viewModelScope.launch {
+            runCatching { royalRoadApi.details(item.url) }
+                .onSuccess { d -> _detail.update { if (it?.royalRoad?.url == item.url) it.copy(rrDetails = d, loading = false) else it } }
+                .onFailure { e -> _detail.update { it?.copy(loading = false, error = e.friendly()) } }
+        }
+    }
+
+    fun retryDetail() {
+        val d = _detail.value ?: return
+        d.gutenberg?.let { openGutenberg(it) }
+        d.royalRoad?.let { openRoyalRoad(it) }
     }
 
     fun addToLibrary(onDone: (String) -> Unit) {
@@ -157,10 +202,10 @@ class CatalogViewModel(
                     else -> error("Книга ещё загружается")
                 }
             }.onSuccess { id ->
-                _detail.value = null
+                _detail.update { it?.copy(adding = false) }
                 onDone(id)
             }.onFailure { e ->
-                _detail.update { it?.copy(adding = false, error = e.readable()) }
+                _detail.update { it?.copy(adding = false, error = e.friendly()) }
             }
         }
     }

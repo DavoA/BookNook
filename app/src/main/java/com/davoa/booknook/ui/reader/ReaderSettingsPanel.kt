@@ -23,6 +23,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,10 +52,19 @@ fun ReaderSettingsPanel(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ReaderTheme.entries.forEach { t ->
+                val swatchScale by androidx.compose.animation.core.animateFloatAsState(
+                    if (settings.theme == t) 1.1f else 1f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.45f),
+                    label = "swatch",
+                )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         Modifier
                             .size(52.dp)
+                            .graphicsLayer {
+                                scaleX = swatchScale
+                                scaleY = swatchScale
+                            }
                             .clip(CircleShape)
                             .background(t.background)
                             .border(

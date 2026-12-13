@@ -23,6 +23,20 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Download book fonts (Google Fonts, OFL)
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          cd app/src/main/assets/fonts
+          base="https://raw.githubusercontent.com/google/fonts/main/ofl"
+          get() { curl -fsSL -o "$1" "$2" || { echo "::warning::font $1 not downloaded"; rm -f "$1"; }; }
+          get Lora.ttf                   "$base/lora/Lora%5Bwght%5D.ttf"
+          get Lora-Italic.ttf            "$base/lora/Lora-Italic%5Bwght%5D.ttf"
+          get PlayfairDisplay.ttf        "$base/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf"
+          get PlayfairDisplay-Italic.ttf "$base/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf"
+          get Literata.ttf               "$base/literata/Literata%5Bopsz,wght%5D.ttf"
+          get Literata-Italic.ttf        "$base/literata/Literata-Italic%5Bopsz,wght%5D.ttf"
+          ls -la
+
       - name: Build release APK
         env:
           VERSION_CODE: ${{ github.run_number }}

@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,13 +27,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.davoa.booknook.ui.theme.AppFonts
 import com.davoa.booknook.ui.theme.BookColors
 import java.io.File
 import kotlin.math.abs
@@ -37,7 +41,7 @@ import kotlin.math.abs
 /** Coil model for a path that may be a local file or a URL. */
 fun imageModel(path: String): Any = if (path.startsWith("http")) path else File(path)
 
-private val CoverShape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+val CoverShape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp)
 
 @Composable
 fun BookCover(
@@ -45,31 +49,42 @@ fun BookCover(
     author: String,
     coverPath: String?,
     modifier: Modifier = Modifier,
-    elevation: Int = 6,
+    elevation: Int = 8,
 ) {
+    var loaded by remember(coverPath) { mutableStateOf(false) }
     Box(
         modifier
             .aspectRatio(2f / 3f)
-            .shadow(elevation.dp, CoverShape)
+            .shadow(elevation.dp, CoverShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CoverShape)
     ) {
-        GeneratedCover(title, author)
+        if (!loaded) GeneratedCover(title, author)
         if (coverPath != null) {
             AsyncImage(
                 model = imageModel(coverPath),
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
+                onSuccess = { loaded = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // Spine crease for a "real book" look
+        // Spine crease + gloss for a "real book" look
         Box(
             Modifier
                 .fillMaxHeight()
-                .width(7.dp)
+                .width(9.dp)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Black.copy(alpha = 0.28f), Color.White.copy(alpha = 0.14f), Color.Transparent)
+                        listOf(Color.Black.copy(alpha = 0.32f), Color.White.copy(alpha = 0.16f), Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.12f))
                     )
                 )
         )
@@ -83,9 +98,7 @@ private fun GeneratedCover(title: String, author: String) {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(listOf(color.copy(alpha = 0.92f), color, Color.Black.copy(alpha = 0.85f).compositeOn(color)))
-            )
+            .background(Brush.linearGradient(listOf(color.lighten(0.12f), color, color.darken(0.45f))))
     ) {
         val unit = maxWidth.value
         val inset = (unit * 0.07f).dp
@@ -93,7 +106,7 @@ private fun GeneratedCover(title: String, author: String) {
             Modifier
                 .fillMaxSize()
                 .padding(inset)
-                .border(1.dp, BookColors.Gold.copy(alpha = 0.75f), RoundedCornerShape(2.dp))
+                .border(1.dp, BookColors.Gold.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
                 .padding(3.dp)
                 .border(0.5.dp, BookColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(1.dp))
         ) {
@@ -103,14 +116,15 @@ private fun GeneratedCover(title: String, author: String) {
                     .padding(horizontal = (unit * 0.06f).dp, vertical = (unit * 0.1f).dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.weight(0.6f))
+                Text("❦", color = BookColors.Gold.copy(alpha = 0.8f), fontSize = (unit / 9f).coerceIn(6f, 22f).sp)
+                Spacer(Modifier.weight(0.5f))
                 Text(
                     text = title,
                     color = BookColors.Gold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = AppFonts.playfair,
                     fontWeight = FontWeight.Bold,
-                    fontSize = (unit / 8.5f).coerceIn(7f, 22f).sp,
-                    lineHeight = (unit / 7f).coerceIn(8f, 26f).sp,
+                    fontSize = (unit / 8.5f).coerceIn(7f, 24f).sp,
+                    lineHeight = (unit / 7f).coerceIn(8f, 28f).sp,
                     textAlign = TextAlign.Center,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
@@ -127,7 +141,7 @@ private fun GeneratedCover(title: String, author: String) {
                     Text(
                         text = author,
                         color = BookColors.Gold.copy(alpha = 0.85f),
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = AppFonts.lora,
                         fontSize = (unit / 13f).coerceIn(6f, 14f).sp,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -139,37 +153,5 @@ private fun GeneratedCover(title: String, author: String) {
     }
 }
 
-private fun Color.compositeOn(background: Color): Color {
-    val a = alpha
-    return Color(
-        red = red * a + background.red * (1 - a),
-        green = green * a + background.green * (1 - a),
-        blue = blue * a + background.blue * (1 - a),
-        alpha = 1f,
-    )
-}
-
-/** A wooden shelf plank that books stand on. */
-@Composable
-fun ShelfPlank(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(BookColors.WoodLight)
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(11.dp)
-                .background(Brush.verticalGradient(listOf(BookColors.WoodMid, BookColors.WoodDark)))
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)))
-        )
-    }
-}
+private fun Color.lighten(f: Float) = Color(red + (1 - red) * f, green + (1 - green) * f, blue + (1 - blue) * f, alpha)
+private fun Color.darken(f: Float) = Color(red * (1 - f), green * (1 - f), blue * (1 - f), alpha)

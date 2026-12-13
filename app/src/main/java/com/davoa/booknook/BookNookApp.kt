@@ -20,6 +20,7 @@ class BookNookApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.davoa.booknook.ui.theme.AppFonts.init(assets)
         container = AppContainer(this)
     }
 }

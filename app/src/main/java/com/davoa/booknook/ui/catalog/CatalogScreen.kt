@@ -1,53 +1,61 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.davoa.booknook.ui.catalog
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,52 +75,117 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.davoa.booknook.appContainer
+import com.davoa.booknook.ui.LocalBottomBarSpace
 import com.davoa.booknook.ui.components.BookCover
+import com.davoa.booknook.ui.components.CoverShape
+import com.davoa.booknook.ui.components.appear
+import com.davoa.booknook.ui.components.bouncyClick
+import com.davoa.booknook.ui.components.sharedBounds
+import com.davoa.booknook.ui.components.shimmer
+import com.davoa.booknook.ui.theme.LocalBookPalette
+
+/** A unified grid cell for both catalogs. */
+private data class CatalogCell(
+    val key: String,
+    val title: String,
+    val author: String,
+    val cover: String?,
+    val meta: String,
+    val open: () -> Unit,
+)
+
+private sealed interface ListUi {
+    data object Loading : ListUi
+    data class Error(val message: String) : ListUi
+    data object Empty : ListUi
+    data object Content : ListUi
+}
 
 @Composable
-fun CatalogScreen(onOpen: (String) -> Unit) {
-    val container = appContainer()
-    val vm: CatalogViewModel = viewModel {
-        CatalogViewModel(container.gutenberg, container.royalRoad, container.repository)
-    }
+fun CatalogScreen(onOpenDetail: () -> Unit) {
+    val vm = catalogViewModel()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val detail by vm.detail.collectAsStateWithLifecycle()
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text("Каталог", fontWeight = FontWeight.SemiBold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                )
-                TabRow(
-                    selectedTabIndex = tab,
-                    containerColor = MaterialTheme.colorScheme.background,
-                ) {
-                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Классика") })
-                    Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Веб-новеллы") })
-                }
-            }
-        },
-    ) { padding ->
-        Box(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            if (tab == 0) GutenbergTab(vm) else RoyalRoadTab(vm)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Text("Каталог", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Свободные книги и веб-новеллы",
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            SegmentedSwitch(
+                options = listOf("Классика", "Веб-новеллы"),
+                selected = tab,
+                onSelect = { tab = it },
+            )
+        }
+
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(tween(320)) { it / 5 * dir } + fadeIn(tween(320))) togetherWith
+                    (slideOutHorizontally(tween(260)) { -it / 5 * dir } + fadeOut(tween(200)))
+            },
+            label = "catalogTab",
+            modifier = Modifier.fillMaxSize(),
+        ) { t ->
+            if (t == 0) GutenbergTab(vm, onOpenDetail) else RoyalRoadTab(vm, onOpenDetail)
         }
     }
+}
 
-    detail?.let { d ->
-        DetailSheet(
-            state = d,
-            onDismiss = vm::closeDetail,
-            onAdd = { vm.addToLibrary(onOpen) },
+@Composable
+private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(4.dp)
+    ) {
+        val segment = maxWidth / options.size
+        val offset by animateDpAsState(
+            segment * selected,
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            label = "segment",
         )
+        Box(
+            Modifier
+                .offset(x = offset)
+                .width(segment)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, label ->
+                val active = i == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(remember { MutableInteractionSource() }, null) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -129,213 +203,306 @@ private fun SearchField(value: String, placeholder: String, onChange: (String) -
             }
         },
         singleLine = true,
+        shape = RoundedCornerShape(24.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedBorderColor = LocalBookPalette.current.gold,
+        ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch() }),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
     )
 }
 
 @Composable
-private fun LoadMoreOnScroll(state: LazyListState, onLoadMore: () -> Unit) {
+private fun LoadMoreOnScroll(state: LazyGridState, onLoadMore: () -> Unit) {
     val nearEnd by remember {
         derivedStateOf {
             val info = state.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - 3
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 4
         }
     }
     LaunchedEffect(nearEnd) { if (nearEnd) onLoadMore() }
 }
 
 @Composable
-private fun GutenbergTab(vm: CatalogViewModel) {
+private fun GutenbergTab(vm: CatalogViewModel, onOpenDetail: () -> Unit) {
     val s by vm.gutenberg.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (!s.loaded && !s.loading) vm.searchGutenberg() }
-    val list = rememberLazyListState()
-    LoadMoreOnScroll(list) { vm.moreGutenberg() }
 
     Column(Modifier.fillMaxSize()) {
         SearchField(s.query, "Название или автор", vm::setGutenbergQuery, vm::searchGutenberg)
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf("ru" to "Русский", "en" to "English", "" to "Все языки").forEach { (code, label) ->
-                FilterChip(selected = s.language == code, onClick = { vm.setLanguage(code) }, label = { Text(label) })
-            }
-        }
-        Text(
-            "Project Gutenberg — свободные от авторских прав книги",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-            items(s.items, key = { it.id }) { b ->
-                ResultRow(
-                    title = b.title,
-                    author = b.author,
-                    cover = b.cover,
-                    meta = "Скачиваний: ${b.downloads}",
-                    onClick = { vm.openGutenberg(b) },
+                FilterChip(
+                    selected = s.language == code,
+                    onClick = { vm.setLanguage(code) },
+                    label = { Text(label) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
                 )
             }
-            item { ListFooter(s.loading, s.error, s.loaded && s.items.isEmpty(), vm::searchGutenberg) }
         }
+        val ui = when {
+            s.items.isNotEmpty() -> ListUi.Content
+            s.loading || !s.loaded -> ListUi.Loading
+            s.error != null -> ListUi.Error(s.error ?: "")
+            else -> ListUi.Empty
+        }
+        val cells = s.items.map { b ->
+            CatalogCell(
+                key = "cover-g-${b.id}",
+                title = b.title,
+                author = b.author,
+                cover = b.cover,
+                meta = "",
+                open = { vm.openGutenberg(b); onOpenDetail() },
+            )
+        }
+        CatalogBody(
+            ui = ui,
+            cells = cells,
+            loadingMore = s.loading && s.items.isNotEmpty(),
+            moreError = s.error.takeIf { s.items.isNotEmpty() },
+            caption = "Project Gutenberg · книги в общественном достоянии",
+            onRetry = vm::searchGutenberg,
+            onLoadMore = vm::moreGutenberg,
+        )
     }
 }
 
 @Composable
-private fun RoyalRoadTab(vm: CatalogViewModel) {
+private fun RoyalRoadTab(vm: CatalogViewModel, onOpenDetail: () -> Unit) {
     val s by vm.royalRoad.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (!s.loaded && !s.loading) vm.searchRoyalRoad() }
-    val list = rememberLazyListState()
-    LoadMoreOnScroll(list) { vm.moreRoyalRoad() }
 
     Column(Modifier.fillMaxSize()) {
         SearchField(s.query, "Поиск на Royal Road", vm::setRoyalRoadQuery, vm::searchRoyalRoad)
-        Text(
-            if (s.query.isBlank()) "Лучшие по рейтингу · авторы публикуют их бесплатно (англ.)"
-            else "Результаты поиска",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        val ui = when {
+            s.items.isNotEmpty() -> ListUi.Content
+            s.loading || !s.loaded -> ListUi.Loading
+            s.error != null -> ListUi.Error(s.error ?: "")
+            else -> ListUi.Empty
+        }
+        val cells = s.items.map { item ->
+            CatalogCell(
+                key = "cover-rr-${item.url}",
+                title = item.title,
+                author = "",
+                cover = item.cover,
+                meta = "",
+                open = { vm.openRoyalRoad(item); onOpenDetail() },
+            )
+        }
+        CatalogBody(
+            ui = ui,
+            cells = cells,
+            loadingMore = s.loading && s.items.isNotEmpty(),
+            moreError = s.error.takeIf { s.items.isNotEmpty() },
+            caption = if (s.query.isBlank()) "Лучшие по рейтингу · публикуются авторами бесплатно (англ.)" else "Результаты поиска",
+            onRetry = vm::searchRoyalRoad,
+            onLoadMore = vm::moreRoyalRoad,
         )
-        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-            items(s.items, key = { it.url }) { item ->
-                ResultRow(
-                    title = item.title,
-                    author = "",
-                    cover = item.cover,
-                    meta = item.description,
-                    onClick = { vm.openRoyalRoad(item) },
-                )
+    }
+}
+
+@Composable
+private fun CatalogBody(
+    ui: ListUi,
+    cells: List<CatalogCell>,
+    loadingMore: Boolean,
+    moreError: String?,
+    caption: String,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val bottom = LocalBottomBarSpace.current
+    AnimatedContent(
+        targetState = ui,
+        contentKey = { it::class },
+        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(180)) },
+        label = "catalogBody",
+        modifier = Modifier.fillMaxSize(),
+    ) { state ->
+        when (state) {
+            ListUi.Loading -> SkeletonGrid(bottom)
+            is ListUi.Error -> Message(
+                icon = { Icon(Icons.Outlined.CloudOff, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary) },
+                title = "Каталог не загрузился",
+                text = state.message,
+                action = "Повторить",
+                onAction = onRetry,
+            )
+
+            ListUi.Empty -> Message(
+                icon = { Icon(Icons.Outlined.SearchOff, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary) },
+                title = "Ничего не нашлось",
+                text = "Попробуйте другое название или имя автора",
+                action = null,
+                onAction = {},
+            )
+
+            ListUi.Content -> {
+                val grid = rememberLazyGridState()
+                LoadMoreOnScroll(grid, onLoadMore)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    state = grid,
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottom + 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            caption,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    items(cells, key = { it.key }) { cell ->
+                        val index = cells.indexOf(cell)
+                        CoverCell(cell, Modifier.appear(index, cell.key))
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                loadingMore -> CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                                moreError != null -> Text(
+                                    "$moreError · нажмите, чтобы повторить",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.clickable { onLoadMore() },
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            item { ListFooter(s.loading, s.error, s.loaded && s.items.isEmpty(), vm::searchRoyalRoad) }
         }
     }
 }
 
 @Composable
-private fun ResultRow(title: String, author: String, cover: String?, meta: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BookCover(title, author, cover, Modifier.width(58.dp), elevation = 3)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (author.isNotBlank()) {
-                Text(author, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (meta.isNotBlank()) {
-                Text(
-                    meta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-    HorizontalDivider(Modifier.padding(start = 88.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-}
-
-@Composable
-private fun ListFooter(loading: Boolean, error: String?, empty: Boolean, onRetry: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            loading -> CircularProgressIndicator(Modifier.size(28.dp))
-            error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                TextButton(onClick = onRetry) { Text("Повторить") }
-            }
-
-            empty -> Text("Ничего не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun DetailSheet(state: DetailState, onDismiss: () -> Unit, onAdd: () -> Unit) {
-    val g = state.gutenberg
-    val r = state.rrDetails
-    val title = g?.title ?: r?.title ?: state.royalRoad?.title.orEmpty()
-    val author = g?.author ?: r?.author.orEmpty()
-    val cover = g?.cover ?: r?.cover ?: state.royalRoad?.cover
-    val description = g?.summaries?.firstOrNull() ?: r?.description ?: state.royalRoad?.description.orEmpty()
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
+private fun CoverCell(cell: CatalogCell, modifier: Modifier = Modifier) {
+    Column(modifier.bouncyClick(onClick = cell.open)) {
+        BookCover(
+            cell.title,
+            cell.author,
+            cell.cover,
             Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                BookCover(title, author, cover, Modifier.width(110.dp))
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    if (author.isNotBlank()) {
-                        Text(author, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val meta = when {
-                        g != null -> "Project Gutenberg · ${g.languages.joinToString(", ").uppercase()}"
-                        r != null -> "Royal Road · глав: ${r.chapters.size}"
-                        else -> "Royal Road"
-                    }
-                    Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            if (description.isNotBlank()) {
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .heightIn(max = 260.dp)
-                        .verticalScroll(rememberScrollState()),
+                .sharedBounds(cell.key),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            cell.title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (cell.author.isNotBlank()) {
+            Text(
+                cell.author,
+                style = MaterialTheme.typography.labelSmall,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkeletonGrid(bottom: androidx.compose.ui.unit.Dp) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = bottom),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(12) {
+            Column {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .clip(CoverShape)
+                        .shimmer()
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.9f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .shimmer()
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.6f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .shimmer()
+                )
             }
-            if (state.loading) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            }
-            state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            val canAdd = !state.loading && !state.adding && (g != null || r != null)
-            Button(onClick = onAdd, enabled = canAdd, modifier = Modifier.fillMaxWidth()) {
-                if (state.adding) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (g != null) "Скачиваю…" else "Добавляю…")
-                } else {
-                    Icon(Icons.Outlined.CloudDownload, null)
-                    Spacer(Modifier.width(10.dp))
-                    Text("На полку и читать")
-                }
-            }
+        }
+    }
+}
+
+@Composable
+fun Message(
+    icon: @Composable () -> Unit,
+    title: String,
+    text: String,
+    action: String?,
+    onAction: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 36.dp)
+            .padding(bottom = 120.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.appear(0)) { icon() }
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.appear(2),
+        )
+        if (action != null) {
+            Spacer(Modifier.height(20.dp))
+            FilledTonalButton(onClick = onAction, modifier = Modifier.appear(3)) { Text(action) }
         }
     }
 }
