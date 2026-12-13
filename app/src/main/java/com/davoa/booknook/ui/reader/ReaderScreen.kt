@@ -83,6 +83,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import com.davoa.booknook.data.PageAnim
+import com.davoa.booknook.ui.theme.AppFonts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -277,150 +283,214 @@ private fun PagedReader(
     vm: ReaderViewModel,
     onToggleMenu: () -> Unit,
 ) {
-    val styles = remember(settings) { readerStyles(settings) }
+    val language = remember(chapter) { detectLanguage(chapter) }
+    val styles = remember(settings, language) { readerStyles(settings, language) }
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val toggle by rememberUpdatedState(onToggleMenu)
-    val infoColor = settings.theme.text.copy(alpha = 0.55f)
-    val infoStyle = TextStyle(fontSize = 12.sp, fontFamily = settings.font.family, color = infoColor)
+    val theme = settings.theme
+    val infoStyle = TextStyle(
+        fontSize = 13.sp,
+        fontFamily = AppFonts.cormorant,
+        fontWeight = FontWeight.SemiBold,
+        color = theme.text.copy(alpha = 0.5f),
+        letterSpacing = 0.6.sp,
+    )
+    val insets = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
+    val topInset = insets.calculateTopPadding()
+    val bottomInset = insets.calculateBottomPadding()
+    val headerH = 40.dp
+    val footerH = 36.dp
+    val margin = settings.margin.dp
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
-            .padding(horizontal = settings.margin.dp)
-    ) {
-        Text(
-            state.toc.getOrNull(state.chapterIndex)?.title ?: chapter.title,
-            style = infoStyle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 10.dp),
-        )
-        BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            val footerPx = with(density) { 28.dp.roundToPx() }
-            val widthPx = constraints.maxWidth
-            val pageHeightPx = (constraints.maxHeight - footerPx).coerceAtLeast(1)
-            val paraSpacing = with(density) { (settings.fontSize * if (settings.indent) 0.25f else 0.7f).sp.toPx() }
-            val headingSpacing = with(density) { (settings.fontSize * 1.4f).sp.toPx() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val textWidthPx = with(density) { (maxWidth - margin * 2).roundToPx() }.coerceAtLeast(1)
+        val textHeightDp = maxHeight - topInset - bottomInset - headerH - footerH
+        val textHeightPx = with(density) { textHeightDp.roundToPx() }.coerceAtLeast(1)
+        val paraSpacing = with(density) { (settings.fontSize * if (settings.indent) 0.25f else 0.7f).sp.toPx() }
+        val headingSpacing = with(density) { (settings.fontSize * 1.4f).sp.toPx() }
 
-            val pages = remember(chapter, settings, widthPx, pageHeightPx) {
-                Paginator.paginate(chapter.blocks, measurer, styles, widthPx, pageHeightPx, paraSpacing, headingSpacing)
-            }
-            val hasPrev = state.chapterIndex > 0
-            val hasNext = state.chapterIndex < state.toc.lastIndex
-            val offset = if (hasPrev) 1 else 0
-            val total = pages.size + offset + if (hasNext) 1 else 0
+        val pages = remember(chapter, settings, language, textWidthPx, textHeightPx) {
+            Paginator.paginate(chapter.blocks, measurer, styles, textWidthPx, textHeightPx, paraSpacing, headingSpacing)
+        }
+        val hasPrev = state.chapterIndex > 0
+        val hasNext = state.chapterIndex < state.toc.lastIndex
+        val offset = if (hasPrev) 1 else 0
+        val total = pages.size + offset + if (hasNext) 1 else 0
+        val chapterTitle = state.toc.getOrNull(state.chapterIndex)?.title ?: chapter.title
 
-            key(state.openToken, pages) {
-                val pagerState = rememberPagerState(
-                    initialPage = offset + Paginator.pageFor(pages, vm.currentBlock),
-                ) { total }
+        key(state.openToken, pages) {
+            val pagerState = rememberPagerState(
+                initialPage = offset + Paginator.pageFor(pages, vm.currentBlock),
+            ) { total }
 
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.settledPage }.collect { p ->
-                        when {
-                            hasPrev && p == 0 -> vm.openChapter(state.chapterIndex - 1, CHAPTER_END)
-                            hasNext && p == total - 1 -> vm.openChapter(state.chapterIndex + 1, 0)
-                            else -> pages.getOrNull(p - offset)?.let { vm.onPosition(it.firstBlock) }
-                        }
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.settledPage }.collect { p ->
+                    when {
+                        hasPrev && p == 0 -> vm.openChapter(state.chapterIndex - 1, CHAPTER_END)
+                        hasNext && p == total - 1 -> vm.openChapter(state.chapterIndex + 1, 0)
+                        else -> pages.getOrNull(p - offset)?.let { vm.onPosition(it.firstBlock) }
                     }
                 }
+            }
 
-                Column(Modifier.fillMaxSize()) {
-                    HorizontalPager(
-                        state = pagerState,
-                        beyondViewportPageCount = 1,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(with(density) { pageHeightPx.toDp() })
-                            .pointerInput(pagerState, total) {
-                                detectTapGestures { o ->
-                                    val third = size.width / 3f
-                                    when {
-                                        o.x < third -> scope.launch {
-                                            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
-                                        }
-
-                                        o.x > size.width - third -> scope.launch {
-                                            pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(total - 1))
-                                        }
-
-                                        else -> toggle()
+            val animated = settings.pageAnim != PageAnim.NONE
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(pagerState, total, animated) {
+                        detectTapGestures { o ->
+                            val third = size.width / 3f
+                            val target = when {
+                                o.x < third -> pagerState.currentPage - 1
+                                o.x > size.width - third -> pagerState.currentPage + 1
+                                else -> null
+                            }
+                            if (target == null) {
+                                toggle()
+                            } else {
+                                val t = target.coerceIn(0, total - 1)
+                                scope.launch {
+                                    if (animated) {
+                                        pagerState.animateScrollToPage(t, animationSpec = tween(420, easing = FastOutSlowInEasing))
+                                    } else {
+                                        pagerState.scrollToPage(t)
                                     }
                                 }
-                            },
-                    ) { p ->
-                        val page = pages.getOrNull(p - offset)
-                        val pageBg = settings.theme.background
+                            }
+                        }
+                    },
+            ) { p ->
+                val page = pages.getOrNull(p - offset)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pageTurnEffect(settings.pageAnim) {
+                            (pagerState.currentPage - p) + pagerState.currentPageOffsetFraction
+                        }
+                        .background(theme.background)
+                        .readerPaper(theme)
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = topInset, bottom = bottomInset)
+                            .padding(horizontal = margin)
+                    ) {
+                        // running head, like in a printed book
                         Box(
                             Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    // "Stack of paper": the lower page stays put and dims,
-                                    // the upper page slides over it like a turned sheet.
-                                    val o = (pagerState.currentPage - p) + pagerState.currentPageOffsetFraction
-                                    if (o > 0f) {
-                                        val f = o.coerceIn(0f, 1f)
-                                        translationX = f * size.width
-                                        val s = 1f - 0.05f * f
-                                        scaleX = s
-                                        scaleY = s
-                                        alpha = 1f - 0.5f * f
-                                    }
-                                }
-                                .drawBehind {
-                                    val o = (pagerState.currentPage - p) + pagerState.currentPageOffsetFraction
-                                    if (o < 0f && o > -1f) {
-                                        val w = 18.dp.toPx()
-                                        drawRect(
-                                            Brush.horizontalGradient(
-                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f * (1f + o).coerceAtLeast(0.3f))),
-                                                startX = -w,
-                                                endX = 0f,
-                                            ),
-                                            topLeft = Offset(-w, 0f),
-                                            size = Size(w, size.height),
-                                        )
-                                    }
-                                    drawRect(pageBg)
-                                }
-                                .readerPaper(settings.theme)
+                                .fillMaxWidth()
+                                .height(headerH),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                chapterTitle.uppercase(),
+                                style = infoStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(textHeightDp)
                         ) {
                             if (page == null) {
                                 ChapterTurn(
-                                    text = if (hasPrev && p == 0) "← Предыдущая глава" else "Следующая глава →",
+                                    text = if (hasPrev && p == 0) "Предыдущая глава" else "Следующая глава",
                                     settings = settings,
                                 )
                             } else {
                                 PageView(page)
                             }
                         }
-                    }
-                    val shown = (pagerState.currentPage - offset).coerceIn(0, pages.lastIndex)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(with(density) { footerPx.toDp() }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${shown + 1} / ${pages.size}", style = infoStyle, modifier = Modifier.weight(1f))
-                        val chapterPart = (shown + 1).toFloat() / pages.size
-                        val bookPercent = ((state.chapterIndex + chapterPart) / state.toc.size.coerceAtLeast(1) * 100).roundToInt()
-                        Text("$bookPercent%", style = infoStyle)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(footerH),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (page != null) {
+                                val n = p - offset + 1
+                                val bookPercent = ((state.chapterIndex + n.toFloat() / pages.size) /
+                                    state.toc.size.coerceAtLeast(1) * 100).roundToInt()
+                                Text("— $n —", style = infoStyle.copy(fontSize = 14.sp))
+                                Text(
+                                    "$bookPercent%",
+                                    style = infoStyle.copy(fontSize = 11.sp),
+                                    modifier = Modifier.align(Alignment.CenterEnd),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Page transition. [offsetOf] returns how far this page is from the settled position:
+ * > 0 for the page underneath (lower index), < 0 for the page coming in on top.
+ */
+private fun Modifier.pageTurnEffect(anim: PageAnim, offsetOf: () -> Float): Modifier = when (anim) {
+    PageAnim.SLIDE -> this
+    PageAnim.NONE -> this
+    PageAnim.COVER -> this
+        .graphicsLayer {
+            val o = offsetOf()
+            if (o > 0f) {
+                // the lower page stays in place instead of sliding away
+                translationX = o.coerceIn(0f, 1f) * size.width
+            }
+        }
+        .drawWithContent {
+            val o = offsetOf()
+            if (o < 0f && o > -1f) {
+                // soft shadow cast by the sheet being turned
+                val w = 26.dp.toPx()
+                val strength = (1f + o).coerceIn(0f, 1f)
+                drawRect(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f + 0.25f * strength)),
+                        startX = -w,
+                        endX = 0f,
+                    ),
+                    topLeft = Offset(-w, 0f),
+                    size = Size(w, size.height),
+                )
+            }
+            drawContent()
+            if (o > 0f) {
+                // the uncovered page is in the shadow of the sheet above it
+                drawRect(Color.Black.copy(alpha = 0.22f * (1f - o.coerceIn(0f, 1f))))
+            }
+            if (o < 0f && o > -1f) {
+                // light falling on the curved edge of the moving sheet
+                val w = 18.dp.toPx()
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent), 0f, w),
+                    size = Size(w, size.height),
+                )
+            }
+        }
+}
+
+/** Russian or not — chooses the hyphenation dictionary. */
+private fun detectLanguage(chapter: Chapter): String {
+    val sample = chapter.blocks.asSequence()
+        .filterIsInstance<com.davoa.booknook.data.model.Para>()
+        .take(10)
+        .joinToString(" ") { p -> p.spans.joinToString("") { it.t } }
+    val letters = sample.count { it.isLetter() }
+    if (letters == 0) return "ru"
+    val cyr = sample.count { it in '\u0400'..'\u04FF' }
+    return if (cyr * 2 >= letters) "ru" else "en"
 }
 
 @Composable
@@ -467,7 +537,8 @@ private fun ScrollReader(
     vm: ReaderViewModel,
     onToggleMenu: () -> Unit,
 ) {
-    val styles = remember(settings) { readerStyles(settings) }
+    val language = remember(chapter) { detectLanguage(chapter) }
+    val styles = remember(settings, language) { readerStyles(settings, language) }
     val toggle by rememberUpdatedState(onToggleMenu)
     val paraSpacing = (settings.fontSize * if (settings.indent) 0.25f else 0.7f).dp
     val blocks = chapter.blocks

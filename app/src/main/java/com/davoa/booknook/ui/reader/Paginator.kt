@@ -9,6 +9,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
@@ -36,7 +39,7 @@ data class ReaderStyles(
     }
 }
 
-fun readerStyles(s: ReaderSettings): ReaderStyles {
+fun readerStyles(s: ReaderSettings, language: String = "ru"): ReaderStyles {
     val body = TextStyle(
         color = s.theme.text,
         fontSize = s.fontSize.sp,
@@ -44,6 +47,10 @@ fun readerStyles(s: ReaderSettings): ReaderStyles {
         fontFamily = s.font.family,
         textAlign = if (s.justify) TextAlign.Justify else TextAlign.Start,
         textIndent = if (s.indent) TextIndent(firstLine = (s.fontSize * 1.4f).sp) else TextIndent.None,
+        // Real hyphenation instead of huge gaps between words in justified text
+        hyphens = Hyphens.Auto,
+        lineBreak = LineBreak.Paragraph,
+        localeList = LocaleList(language),
     )
     val heading = body.copy(
         color = s.theme.accent,
@@ -53,6 +60,8 @@ fun readerStyles(s: ReaderSettings): ReaderStyles {
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
         textIndent = TextIndent.None,
+        hyphens = Hyphens.None,
+        lineBreak = LineBreak.Heading,
     )
     val sub = heading.copy(
         fontSize = (s.fontSize * 1.15f).sp,
@@ -226,7 +235,14 @@ object Paginator {
                         val s = layout.getLineStart(start)
                         val e = layout.getLineEnd(end)
                         val partStyle = if (first) style else style.copy(textIndent = TextIndent.None)
-                        items += PageItem.TextPart(text.subSequence(s, e), partStyle, spacing, index)
+                        var part = text.subSequence(s, e)
+                        // The page ends inside a hyphenated word: draw the hyphen ourselves
+                        if (end + 1 < lineCount && e in 1 until text.length &&
+                            text[e - 1].isLetter() && text[e].isLetter()
+                        ) {
+                            part = part + AnnotatedString("-")
+                        }
+                        items += PageItem.TextPart(part, partStyle, spacing, index)
                         used += spacing + (layout.getLineBottom(end) - top)
                         first = false
                         start = end + 1

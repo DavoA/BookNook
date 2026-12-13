@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davoa.booknook.data.ReadMode
+import com.davoa.booknook.data.PageAnim
 import com.davoa.booknook.data.ReaderFont
 import com.davoa.booknook.data.ReaderSettings
 import com.davoa.booknook.data.ReaderTheme
@@ -89,6 +90,16 @@ fun ReaderSettingsPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReadMode.entries.forEach { m ->
                 FilterChip(selected = settings.mode == m, onClick = { onChange { it.copy(mode = m) } }, label = { Text(m.title) })
+            }
+        }
+
+        if (settings.mode == ReadMode.PAGE) {
+            Spacer(Modifier.height(8.dp))
+            Label("Перелистывание")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PageAnim.entries.forEach { a ->
+                    FilterChip(selected = settings.pageAnim == a, onClick = { onChange { it.copy(pageAnim = a) } }, label = { Text(a.title) })
+                }
             }
         }
 

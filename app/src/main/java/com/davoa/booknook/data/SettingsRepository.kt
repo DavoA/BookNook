@@ -57,6 +57,12 @@ enum class AppTheme(val title: String) {
     PARCHMENT("Пергамент"),
 }
 
+enum class PageAnim(val title: String) {
+    COVER("Наложение"),
+    SLIDE("Сдвиг"),
+    NONE("Без анимации"),
+}
+
 enum class ReadMode(val title: String) {
     PAGE("Листание"),
     SCROLL("Прокрутка"),
@@ -73,6 +79,7 @@ data class ReaderSettings(
     val indent: Boolean = true,
     val keepScreenOn: Boolean = true,
     val appTheme: AppTheme = AppTheme.SYSTEM,
+    val pageAnim: PageAnim = PageAnim.COVER,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -89,6 +96,7 @@ class SettingsRepository(private val context: Context) {
         val indent = booleanPreferencesKey("indent")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
         val appTheme = stringPreferencesKey("app_theme")
+        val pageAnim = stringPreferencesKey("page_anim")
     }
 
     val flow: Flow<ReaderSettings> = context.dataStore.data.map { read(it) }
@@ -109,6 +117,7 @@ class SettingsRepository(private val context: Context) {
             justify = p[K.justify] ?: d.justify,
             indent = p[K.indent] ?: d.indent,
             keepScreenOn = p[K.keepScreenOn] ?: d.keepScreenOn,
+            pageAnim = p[K.pageAnim]?.let { n -> PageAnim.entries.firstOrNull { it.name == n } } ?: d.pageAnim,
             appTheme = p[K.appTheme]?.let { n -> AppTheme.entries.firstOrNull { it.name == n } } ?: d.appTheme,
         )
     }
@@ -124,5 +133,6 @@ class SettingsRepository(private val context: Context) {
         p[K.indent] = s.indent
         p[K.keepScreenOn] = s.keepScreenOn
         p[K.appTheme] = s.appTheme.name
+        p[K.pageAnim] = s.pageAnim.name
     }
 }
