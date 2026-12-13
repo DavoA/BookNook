@@ -48,6 +48,15 @@ enum class ReaderFont(val title: String) {
         }
 }
 
+enum class AppTheme(val title: String) {
+    SYSTEM("Авто"),
+    FOLIO("Фолиант"),
+    EMERALD("Изумруд"),
+    BORDEAUX("Бордо"),
+    MIDNIGHT("Полночь"),
+    PARCHMENT("Пергамент"),
+}
+
 enum class ReadMode(val title: String) {
     PAGE("Листание"),
     SCROLL("Прокрутка"),
@@ -63,6 +72,7 @@ data class ReaderSettings(
     val justify: Boolean = true,
     val indent: Boolean = true,
     val keepScreenOn: Boolean = true,
+    val appTheme: AppTheme = AppTheme.SYSTEM,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -78,6 +88,7 @@ class SettingsRepository(private val context: Context) {
         val justify = booleanPreferencesKey("justify")
         val indent = booleanPreferencesKey("indent")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+        val appTheme = stringPreferencesKey("app_theme")
     }
 
     val flow: Flow<ReaderSettings> = context.dataStore.data.map { read(it) }
@@ -98,6 +109,7 @@ class SettingsRepository(private val context: Context) {
             justify = p[K.justify] ?: d.justify,
             indent = p[K.indent] ?: d.indent,
             keepScreenOn = p[K.keepScreenOn] ?: d.keepScreenOn,
+            appTheme = p[K.appTheme]?.let { n -> AppTheme.entries.firstOrNull { it.name == n } } ?: d.appTheme,
         )
     }
 
@@ -111,5 +123,6 @@ class SettingsRepository(private val context: Context) {
         p[K.justify] = s.justify
         p[K.indent] = s.indent
         p[K.keepScreenOn] = s.keepScreenOn
+        p[K.appTheme] = s.appTheme.name
     }
 }

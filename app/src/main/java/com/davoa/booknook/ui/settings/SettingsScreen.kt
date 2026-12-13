@@ -28,6 +28,18 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.davoa.booknook.BuildConfig
+import com.davoa.booknook.data.AppTheme
+import com.davoa.booknook.ui.components.bouncyClick
+import com.davoa.booknook.ui.theme.paletteFor
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import com.davoa.booknook.appContainer
 import com.davoa.booknook.data.ReaderSettings
 import com.davoa.booknook.data.model.Heading
@@ -73,11 +85,24 @@ fun SettingsScreen() {
             .padding(top = 16.dp, bottom = bottom + 16.dp)
     ) {
         IlluminatedTitle("Настройки", Modifier.appear(0))
+        Spacer(Modifier.height(18.dp))
         Text(
-            "Как будет выглядеть страница",
-            style = MaterialTheme.typography.bodyMedium,
-            fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "Оформление приложения",
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.gold,
+            modifier = Modifier.appear(1),
+        )
+        Spacer(Modifier.height(10.dp))
+        AppThemePicker(
+            selected = settings.appTheme,
+            onSelect = { t -> scope.launch { container.settings.update { it.copy(appTheme = t) } } },
+            modifier = Modifier.appear(2),
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Страница для чтения",
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.gold,
             modifier = Modifier.appear(1),
         )
         Spacer(Modifier.height(16.dp))
@@ -133,6 +158,67 @@ fun SettingsScreen() {
                 fontStyle = FontStyle.Italic,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
+        }
+    }
+}
+
+
+@Composable
+private fun AppThemePicker(selected: AppTheme, onSelect: (AppTheme) -> Unit, modifier: Modifier = Modifier) {
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    Row(
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        AppTheme.entries.forEach { t ->
+            val p = paletteFor(t, systemDark)
+            val active = t == selected
+            val scale by animateFloatAsState(if (active) 1.08f else 1f, spring(dampingRatio = 0.45f), label = "theme")
+            val ring = LocalBookPalette.current.gold
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .bouncyClick { onSelect(t) },
+            ) {
+                Box(
+                    Modifier
+                        .size(width = 64.dp, height = 84.dp)
+                        .shadow(if (active) 10.dp else 3.dp, RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp))
+                        .clip(RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp))
+                        .background(Brush.verticalGradient(listOf(p.leather, p.leatherDark)))
+                        .border(
+                            if (active) 2.dp else 1.dp,
+                            if (active) ring else p.cardEdge,
+                            RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // a tiny book cover in the theme's colours
+                    Box(
+                        Modifier
+                            .padding(7.dp)
+                            .fillMaxSize()
+                            .border(1.dp, p.gold.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
+                            .background(p.paperBottom.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (t == AppTheme.SYSTEM) "A/Я" else "Аа",
+                            style = MaterialTheme.typography.titleLarge.copy(brush = p.goldBrush),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    t.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (active) ring else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

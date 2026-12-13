@@ -196,10 +196,10 @@ private fun FloatingNavBar(current: String?, onSelect: (String) -> Unit) {
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             .parchment(
-                top = Color(0xFF4A2C17),
-                bottom = Color(0xFF2A170B),
+                top = palette.leather,
+                bottom = palette.leatherDark,
                 stain = Color(0xFF000000),
-                fiber = Color(0xFFE0B97A),
+                fiber = palette.onLeather,
                 edge = Color(0xFF000000),
                 dark = true,
                 seed = 5,
@@ -224,7 +224,7 @@ private fun NavItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
         label = "navBg",
     )
     val tint by animateColorAsState(
-        if (selected) Color(0xFFF6DE97) else Color(0xFFE8D5AE).copy(alpha = 0.62f),
+        if (selected) palette.goldLight else palette.onLeather.copy(alpha = 0.62f),
         tween(250),
         label = "navTint",
     )

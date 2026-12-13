@@ -803,7 +803,7 @@ private fun ErrorView(message: String, settings: ReaderSettings, onRetry: () -> 
 @Composable
 private fun SystemBars(hidden: Boolean, lightBars: Boolean, keepScreenOn: Boolean) {
     val view = LocalView.current
-    val appLight = !androidx.compose.foundation.isSystemInDarkTheme()
+    val appLight = !com.davoa.booknook.ui.theme.LocalBookPalette.current.isDark
     DisposableEffect(hidden, lightBars) {
         val window = (view.context as? Activity)?.window
         if (window != null) {

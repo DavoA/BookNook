@@ -159,10 +159,10 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
             .height(50.dp)
             .clip(shape)
             .parchment(
-                top = Color(0xFF4A2C17),
-                bottom = Color(0xFF2A170B),
+                top = p.leather,
+                bottom = p.leatherDark,
                 stain = Color.Black,
-                fiber = Color(0xFFE0B97A),
+                fiber = p.onLeather,
                 edge = Color.Black,
                 dark = true,
                 seed = 9,
@@ -189,7 +189,7 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
             options.forEachIndexed { i, label ->
                 val active = i == selected
                 val color by animateColorAsState(
-                    if (active) Color(0xFF2A1A08) else Color(0xFFE8D5AE).copy(alpha = 0.8f),
+                    if (active) p.leatherDark else p.onLeather.copy(alpha = 0.8f),
                     tween(250),
                     label = "segText",
                 )

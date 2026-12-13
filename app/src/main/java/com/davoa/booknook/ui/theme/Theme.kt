@@ -1,52 +1,56 @@
 package com.davoa.booknook.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.davoa.booknook.data.AppTheme
 
 object BookColors {
-    val Gold = Color(0xFFD4AF5A)
+    val Gold = Color(0xFFE2BE6A)
 
     val WoodLight = Color(0xFF8E5E32)
     val WoodMid = Color(0xFF6A4220)
     val WoodDark = Color(0xFF3A230F)
 
     val coverPalette = listOf(
-        Color(0xFF5E1F1A), // oxblood
-        Color(0xFF243F31), // forest
-        Color(0xFF1F2C47), // midnight
-        Color(0xFF4A2E18), // saddle leather
-        Color(0xFF3D2240), // plum
-        Color(0xFF173E42), // teal
-        Color(0xFF2B2B2B), // graphite
+        Color(0xFF5E1F1A), Color(0xFF243F31), Color(0xFF1F2C47), Color(0xFF4A2E18),
+        Color(0xFF3D2240), Color(0xFF173E42), Color(0xFF2B2B2B),
     )
 }
 
-/**
- * The "old book" palette. Light = aged parchment with iron-gall ink and red rubrics,
- * dark = a leather-bound folio by candlelight with gold leaf.
- */
+/** Everything that defines one look of the app. */
 data class BookPalette(
+    val name: String,
     val paperTop: Color,
     val paperBottom: Color,
     val stain: Color,
     val fiber: Color,
     val edge: Color,
+    /** Main text. */
     val ink: Color,
+    /** Secondary text (authors, captions). */
     val inkSoft: Color,
+    /** Red initials and accents. */
     val rubric: Color,
     val gold: Color,
     val goldLight: Color,
@@ -54,103 +58,197 @@ data class BookPalette(
     val card: Color,
     val cardEdge: Color,
     val leather: Color,
+    val leatherDark: Color,
+    /** Text/icons on leather (nav bar, switches). */
+    val onLeather: Color,
     val isDark: Boolean,
 ) {
-    /** Metallic gold-leaf gradient for headings and ornaments. */
     val goldBrush: Brush
         get() = Brush.linearGradient(listOf(goldDark, goldLight, gold, goldLight.copy(alpha = 0.95f), goldDark))
 }
 
-private val Parchment = BookPalette(
-    paperTop = Color(0xFFF1E4C3),
-    paperBottom = Color(0xFFE3CC9C),
-    stain = Color(0xFF9C6B2E),
-    fiber = Color(0xFF7A5A32),
-    edge = Color(0xFF5A3512),
-    ink = Color(0xFF2A1B0E),
-    inkSoft = Color(0xFF6B5233),
-    rubric = Color(0xFF8B2316),
-    gold = Color(0xFFB08A2E),
-    goldLight = Color(0xFFE2C06A),
-    goldDark = Color(0xFF7A5A16),
-    card = Color(0xFFF6ECD2),
-    cardEdge = Color(0xFFB4935A),
-    leather = Color(0xFF4A2A16),
-    isDark = false,
-)
-
-private val Folio = BookPalette(
-    paperTop = Color(0xFF1C140D),
-    paperBottom = Color(0xFF0C0805),
-    stain = Color(0xFF5A3A1A),
-    fiber = Color(0xFFC9A46A),
-    edge = Color(0xFF000000),
-    ink = Color(0xFFEBDCB8),
-    inkSoft = Color(0xFFB29C76),
-    rubric = Color(0xFFCF5A43),
-    gold = Color(0xFFD4AF5A),
-    goldLight = Color(0xFFF6DE97),
-    goldDark = Color(0xFF8C6A22),
-    card = Color(0xFF221810),
-    cardEdge = Color(0xFF6E5428),
-    leather = Color(0xFF2E1D11),
+/** Black velvet and gold leaf. */
+val FolioPalette = BookPalette(
+    name = "Фолиант",
+    paperTop = Color(0xFF16120E),
+    paperBottom = Color(0xFF080706),
+    stain = Color(0xFF2E2216),
+    fiber = Color(0xFFD8B878),
+    edge = Color.Black,
+    ink = Color(0xFFF3E9D4),
+    inkSoft = Color(0xFFB8A684),
+    rubric = Color(0xFFE0674F),
+    gold = Color(0xFFE2BE6A),
+    goldLight = Color(0xFFFFEAB0),
+    goldDark = Color(0xFF9A7426),
+    card = Color(0xFF1B1611),
+    cardEdge = Color(0xFF5A4524),
+    leather = Color(0xFF2B1F15),
+    leatherDark = Color(0xFF120C08),
+    onLeather = Color(0xFFF3E2B8),
     isDark = true,
 )
 
-val LocalBookPalette = staticCompositionLocalOf { Parchment }
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF7A2418),
-    onPrimary = Color(0xFFF8EDD3),
-    primaryContainer = Color(0xFFEAD3B0),
-    onPrimaryContainer = Color(0xFF4A1A10),
-    secondary = Parchment.gold,
-    onSecondary = Color(0xFF241806),
-    secondaryContainer = Color(0xFFEBD9A9),
-    onSecondaryContainer = Color(0xFF3A2808),
-    tertiary = Color(0xFF34503C),
-    onTertiary = Color(0xFFF8EDD3),
-    background = Parchment.paperTop,
-    onBackground = Parchment.ink,
-    surface = Parchment.card,
-    onSurface = Parchment.ink,
-    surfaceVariant = Color(0xFFE5D3AE),
-    onSurfaceVariant = Parchment.inkSoft,
-    surfaceContainerLowest = Color(0xFFFBF4E2),
-    surfaceContainerLow = Color(0xFFF4E8CB),
-    surfaceContainer = Color(0xFFEEDFBD),
-    surfaceContainerHigh = Color(0xFFE8D6B0),
-    surfaceContainerHighest = Color(0xFFE1CBA2),
-    outline = Color(0xFFA88B5C),
-    outlineVariant = Color(0xFFD3BC8F),
-    error = Color(0xFF8B2316),
+/** Old library: bottle-green leather and brass. */
+val EmeraldPalette = BookPalette(
+    name = "Изумруд",
+    paperTop = Color(0xFF10211A),
+    paperBottom = Color(0xFF06100C),
+    stain = Color(0xFF0C2E21),
+    fiber = Color(0xFFCBDDB8),
+    edge = Color.Black,
+    ink = Color(0xFFF1EAD6),
+    inkSoft = Color(0xFFA9B89F),
+    rubric = Color(0xFFE88A66),
+    gold = Color(0xFFDDB963),
+    goldLight = Color(0xFFF9E6A6),
+    goldDark = Color(0xFF8E6E22),
+    card = Color(0xFF132820),
+    cardEdge = Color(0xFF3E5E44),
+    leather = Color(0xFF1C4031),
+    leatherDark = Color(0xFF0B2018),
+    onLeather = Color(0xFFF3E6C0),
+    isDark = true,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Folio.gold,
-    onPrimary = Color(0xFF1C1206),
-    primaryContainer = Color(0xFF4A3414),
-    onPrimaryContainer = Color(0xFFF6DE97),
-    secondary = Folio.gold,
-    onSecondary = Color(0xFF1C1206),
-    secondaryContainer = Color(0xFF3A2A12),
-    onSecondaryContainer = Color(0xFFF1DCA6),
-    tertiary = Color(0xFF8DB59A),
-    background = Folio.paperBottom,
-    onBackground = Folio.ink,
-    surface = Folio.card,
-    onSurface = Folio.ink,
-    surfaceVariant = Color(0xFF33271A),
-    onSurfaceVariant = Folio.inkSoft,
-    surfaceContainerLowest = Color(0xFF0A0704),
-    surfaceContainerLow = Color(0xFF1A130C),
-    surfaceContainer = Color(0xFF211810),
-    surfaceContainerHigh = Color(0xFF2A1F14),
-    surfaceContainerHighest = Color(0xFF342718),
-    outline = Color(0xFF7A6340),
-    outlineVariant = Color(0xFF42331F),
-    error = Folio.rubric,
+/** Oxblood leather and gold. */
+val BordeauxPalette = BookPalette(
+    name = "Бордо",
+    paperTop = Color(0xFF200F0F),
+    paperBottom = Color(0xFF0D0505),
+    stain = Color(0xFF3E1414),
+    fiber = Color(0xFFE3B6A4),
+    edge = Color.Black,
+    ink = Color(0xFFF5E8D8),
+    inkSoft = Color(0xFFC3A797),
+    rubric = Color(0xFFF2B05E),
+    gold = Color(0xFFE6C274),
+    goldLight = Color(0xFFFFEDB8),
+    goldDark = Color(0xFF9C7428),
+    card = Color(0xFF2A1313),
+    cardEdge = Color(0xFF6E2E26),
+    leather = Color(0xFF55191A),
+    leatherDark = Color(0xFF2A0B0B),
+    onLeather = Color(0xFFF6E3C0),
+    isDark = true,
 )
+
+/** Night sky: ink-blue cloth and silver-gold. */
+val MidnightPalette = BookPalette(
+    name = "Полночь",
+    paperTop = Color(0xFF111729),
+    paperBottom = Color(0xFF070A14),
+    stain = Color(0xFF16203E),
+    fiber = Color(0xFFC6CDE6),
+    edge = Color.Black,
+    ink = Color(0xFFEDEAF2),
+    inkSoft = Color(0xFFA5A9BE),
+    rubric = Color(0xFFE9A15C),
+    gold = Color(0xFFE0C27A),
+    goldLight = Color(0xFFFFEDC0),
+    goldDark = Color(0xFF8F7232),
+    card = Color(0xFF151C33),
+    cardEdge = Color(0xFF3A4670),
+    leather = Color(0xFF1E2A52),
+    leatherDark = Color(0xFF0C1230),
+    onLeather = Color(0xFFF0E4C4),
+    isDark = true,
+)
+
+/** Light: aged parchment, iron-gall ink, red rubrics. */
+val ParchmentPalette = BookPalette(
+    name = "Пергамент",
+    paperTop = Color(0xFFF3E7C9),
+    paperBottom = Color(0xFFE4CFA2),
+    stain = Color(0xFF9C6B2E),
+    fiber = Color(0xFF7A5A32),
+    edge = Color(0xFF5A3512),
+    ink = Color(0xFF22160B),
+    inkSoft = Color(0xFF5E4628),
+    rubric = Color(0xFF9A2617),
+    gold = Color(0xFFA88228),
+    goldLight = Color(0xFFE2C06A),
+    goldDark = Color(0xFF6E5014),
+    card = Color(0xFFF8EFD8),
+    cardEdge = Color(0xFFB4935A),
+    leather = Color(0xFF4E2C17),
+    leatherDark = Color(0xFF2A170B),
+    onLeather = Color(0xFFF6E3B8),
+    isDark = false,
+)
+
+fun paletteFor(theme: AppTheme, systemDark: Boolean): BookPalette = when (theme) {
+    AppTheme.SYSTEM -> if (systemDark) FolioPalette else ParchmentPalette
+    AppTheme.FOLIO -> FolioPalette
+    AppTheme.EMERALD -> EmeraldPalette
+    AppTheme.BORDEAUX -> BordeauxPalette
+    AppTheme.MIDNIGHT -> MidnightPalette
+    AppTheme.PARCHMENT -> ParchmentPalette
+}
+
+val LocalBookPalette = staticCompositionLocalOf { FolioPalette }
+
+private fun schemeFor(p: BookPalette): ColorScheme {
+    val bg = p.paperBottom
+    fun mix(f: Float) = lerp(p.card, p.ink, f)
+    return if (p.isDark) {
+        darkColorScheme(
+            primary = p.gold,
+            onPrimary = p.leatherDark,
+            primaryContainer = lerp(p.leather, p.gold, 0.22f),
+            onPrimaryContainer = p.goldLight,
+            secondary = p.gold,
+            onSecondary = p.leatherDark,
+            secondaryContainer = lerp(p.card, p.gold, 0.16f),
+            onSecondaryContainer = p.goldLight,
+            tertiary = p.rubric,
+            onTertiary = p.leatherDark,
+            background = bg,
+            onBackground = p.ink,
+            surface = p.card,
+            onSurface = p.ink,
+            surfaceVariant = mix(0.08f),
+            onSurfaceVariant = p.inkSoft,
+            surfaceContainerLowest = lerp(bg, p.card, 0.3f),
+            surfaceContainerLow = mix(0.03f),
+            surfaceContainer = mix(0.05f),
+            surfaceContainerHigh = mix(0.08f),
+            surfaceContainerHighest = mix(0.11f),
+            inverseSurface = p.ink,
+            inverseOnSurface = p.card,
+            outline = lerp(p.card, p.inkSoft, 0.55f),
+            outlineVariant = lerp(p.card, p.inkSoft, 0.25f),
+            error = p.rubric,
+        )
+    } else {
+        lightColorScheme(
+            primary = p.rubric,
+            onPrimary = p.card,
+            primaryContainer = lerp(p.card, p.rubric, 0.15f),
+            onPrimaryContainer = p.ink,
+            secondary = p.gold,
+            onSecondary = p.ink,
+            secondaryContainer = lerp(p.card, p.gold, 0.25f),
+            onSecondaryContainer = p.ink,
+            tertiary = Color(0xFF34503C),
+            onTertiary = p.card,
+            background = p.paperTop,
+            onBackground = p.ink,
+            surface = p.card,
+            onSurface = p.ink,
+            surfaceVariant = lerp(p.card, p.paperBottom, 0.6f),
+            onSurfaceVariant = p.inkSoft,
+            surfaceContainerLowest = Color(0xFFFCF6E6),
+            surfaceContainerLow = lerp(p.card, p.paperBottom, 0.25f),
+            surfaceContainer = lerp(p.card, p.paperBottom, 0.4f),
+            surfaceContainerHigh = lerp(p.card, p.paperBottom, 0.55f),
+            surfaceContainerHighest = lerp(p.card, p.paperBottom, 0.75f),
+            outline = lerp(p.card, p.inkSoft, 0.55f),
+            outlineVariant = lerp(p.card, p.inkSoft, 0.25f),
+            error = p.rubric,
+        )
+    }
+}
 
 private fun bookTypography(): Typography {
     val base = Typography()
@@ -190,13 +288,23 @@ private val BookShapes = Shapes(
 )
 
 @Composable
-fun BookNookTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalBookPalette provides if (dark) Folio else Parchment) {
+fun BookNookTheme(theme: AppTheme = AppTheme.SYSTEM, content: @Composable () -> Unit) {
+    val palette = paletteFor(theme, isSystemInDarkTheme())
+    CompositionLocalProvider(LocalBookPalette provides palette) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = schemeFor(palette),
             typography = bookTypography(),
             shapes = BookShapes,
-            content = content,
-        )
+        ) {
+            val view = LocalView.current
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                val c = WindowCompat.getInsetsController(window, view)
+                c.isAppearanceLightStatusBars = !palette.isDark
+                c.isAppearanceLightNavigationBars = !palette.isDark
+            }
+            // Every Text without an explicit colour gets the palette's ink, never system black.
+            CompositionLocalProvider(LocalContentColor provides palette.ink, content = content)
+        }
     }
 }
